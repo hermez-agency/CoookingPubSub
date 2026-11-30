@@ -130,6 +130,33 @@ interface Notification {
 const channelBus = createChannelPubSub<Notification>()
 ```
 
+#### Typing each channel (channel map)
+
+Wrap a `{ channel: PayloadType }` map in `ChannelMap` to check the channel name and the payload together:
+
+```typescript
+import type { ChannelMap } from 'coooking-pubsub'
+import { createChannelPubSub } from 'coooking-pubsub'
+
+const channelBus = createChannelPubSub<ChannelMap<{
+  notifications: { type: string, message: string }
+  count: number
+}>>()
+
+channelBus.publish('count', 3) // OK
+channelBus.publish('count', 'x') // compile error: wrong payload
+channelBus.publish('unknown', 1) // compile error: unknown channel
+
+channelBus.subscribe('notifications', (data) => {
+  // data: { type: string, message: string }
+})
+channelBus.subscribe('all', (data) => {
+  // data: union of all the channel payloads
+})
+```
+
+`createChannelPubSub<T>()` without `ChannelMap` keeps working: `T` is then the payload of every channel, and any channel name is accepted. Types are checked at compile time only, not at runtime.
+
 #### Subscribing to a channel
 
 ```typescript

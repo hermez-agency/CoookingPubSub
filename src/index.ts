@@ -48,27 +48,61 @@ export function createPubSub<T = any>(): Index<T> {
   return self
 }
 
-interface ChannelEventHandlerReturn {
+declare const channelMapBrand: unique symbol
+
+/**
+ * Déclare une map { canal: TypeDuPayload } pour createChannelPubSub.
+ * Sans ce marqueur, le paramètre générique reste le type du payload commun à tous les canaux.
+ */
+export type ChannelMap<M extends Record<string, any>> = M & {
+  readonly [channelMapBrand]: true
+}
+
+type IsAny<T> = 0 extends 1 & T ? true : false
+
+type IsChannelMap<T> = IsAny<T> extends true
+  ? false
+  : T extends { readonly [channelMapBrand]: true } ? true : false
+
+/** Noms de canaux acceptés : les clés de la map, ou n'importe quelle chaîne en mode historique. */
+export type ChannelName<T> = IsChannelMap<T> extends true
+  ? Exclude<keyof T, typeof channelMapBrand> & string
+  : string
+
+/** Type du payload d'un canal donné. */
+export type ChannelPayload<T, C extends string> = IsChannelMap<T> extends true
+  ? C extends keyof T ? T[C] : never
+  : T
+
+/** Union des payloads de tous les canaux (reçue par l'abonnement 'all'). */
+export type AllChannelsPayload<T> = IsChannelMap<T> extends true
+  ? { [K in ChannelName<T>]: ChannelPayload<T, K> }[ChannelName<T>]
+  : T
+
+interface ChannelEventHandlerReturn<C extends string = string> {
   unsubscribe: () => void
-  channel: string
+  channel: C
   id: string
 }
 
 export interface ChannelPubSubInterface<T = any> {
-  subscribe: (
-    channel: string | 'all',
-    handler: EventHandler<T>
-  ) => ChannelEventHandlerReturn
-  unsubscribe: (channel: string, subscriptionId: string) => void
-  publish: (channel: string, data: T) => void
+  subscribe: <C extends ChannelName<T> | 'all'>(
+    channel: C,
+    handler: EventHandler<C extends 'all' ? AllChannelsPayload<T> : ChannelPayload<T, C>>
+  ) => ChannelEventHandlerReturn<C>
+  unsubscribe: (channel: ChannelName<T> | 'all', subscriptionId: string) => void
+  publish: <C extends ChannelName<T>>(
+    channel: C,
+    data: ChannelPayload<T, C>
+  ) => void
 }
 
 export function createChannelPubSub<T = any>(): ChannelPubSubInterface<T> {
-  const channels: Record<string, Index<T>> = {}
+  const channels: Record<string, Index<any>> = {}
 
-  const getOrCreateChannel = (channel: string): Index<T> => {
+  const getOrCreateChannel = (channel: string): Index<any> => {
     if (!channels[channel]) {
-      channels[channel] = createPubSub<T>()
+      channels[channel] = createPubSub<any>()
     }
     return channels[channel]
   }
