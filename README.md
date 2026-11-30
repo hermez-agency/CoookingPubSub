@@ -236,22 +236,14 @@ allSub.unsubscribe()
 
 #### Custom hook (recommended)
 
+The hook ships with the package (`react` is an optional peer dependency). It unsubscribes on unmount and keeps the handler in a ref, so passing a new inline function on each render does not resubscribe.
+
 ```tsx
-import type { Index } from 'coooking-pubsub'
 import { createPubSub } from 'coooking-pubsub'
-import { useEffect } from 'react'
+import { usePubSub } from 'coooking-pubsub/react'
 
 // Create the instance outside the component
 const messageBus = createPubSub<string>()
-
-function usePubSub<T>(pubsub: Index<T>, handler: (data: T) => void) {
-  useEffect(() => {
-    const subscription = pubsub.subscribe(handler)
-
-    // Cleanup: unsubscribe on unmount
-    return subscription.unsubscribe
-  }, [pubsub, handler])
-}
 
 // Usage in a component
 function MessageDisplay() {
